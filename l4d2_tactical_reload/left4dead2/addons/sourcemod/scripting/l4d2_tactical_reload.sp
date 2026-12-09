@@ -38,6 +38,10 @@ public Plugin myinfo =
 };
 
 #define CFG_FILE        "l4d2_tactical_reload_weapons.cfg"
+#define PLUGIN_CFG_DIR_ROOT "cfg"
+#define PLUGIN_CFG_DIR_SM   "cfg/sourcemod"
+#define PLUGIN_CFG_PATH     "cfg/sourcemod/l4d2_tactical_reload.cfg"
+#define PLUGIN_CFG_EXEC     "sourcemod/l4d2_tactical_reload.cfg"
 #define AMMO_PILE       "weapon_ammo_spawn"
 #define POLL_INTERVAL   0.05
 #define SESSION_TIMEOUT 20.0
@@ -109,6 +113,7 @@ float g_bumpTime[MAXPLAYERS + 1];
 char g_bumpClass[MAXPLAYERS + 1][64];
 bool g_pollLive;
 bool g_late;
+bool g_bConfigExecuted;
 
 public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max)
 {
@@ -129,7 +134,10 @@ public void OnPluginStart()
     g_cvMode =
         CreateConVar("l4d2_tactical_reload_mode", "1", "0=原版换弹表现, 1=换弹期间弹匣显示膛内余弹, 2=CS:GO 式换弹",
                      FCVAR_NOTIFY, true, 0.0, true, 2.0);
-    AutoExecConfig(true, "l4d2_tactical_reload");
+    if (EnsurePluginConfigFile())
+    {
+        g_bConfigExecuted = true;
+    }
     g_cvEnable.AddChangeHook(OnCvarChanged);
     g_cvFullClip.AddChangeHook(OnCvarChanged);
     g_cvMode.AddChangeHook(OnCvarChanged);
@@ -160,6 +168,14 @@ public void OnMapStart()
 
 public void OnConfigsExecuted()
 {
+    if (!g_bConfigExecuted)
+    {
+        g_bConfigExecuted = true;
+        if (FileExists(PLUGIN_CFG_PATH))
+        {
+            ServerCommand("exec %s", PLUGIN_CFG_EXEC);
+        }
+    }
     ApplyAllClips();
 }
 
@@ -194,6 +210,57 @@ void GetCvars()
 void CfgPath(char[] path, int maxlen)
 {
     BuildPath(Path_SM, path, maxlen, "data/%s", CFG_FILE);
+}
+
+// 若 cfg/sourcemod/l4d2_tactical_reload.cfg 不存在则自动生成默认模板。
+// 返回 true 表示本次新建；false 表示文件已存在或生成失败。
+static bool EnsurePluginConfigFile()
+{
+    if (FileExists(PLUGIN_CFG_PATH))
+    {
+        return false;
+    }
+
+    int dirPerm = FPERM_U_READ | FPERM_U_WRITE | FPERM_U_EXEC
+        | FPERM_G_READ | FPERM_G_EXEC
+        | FPERM_O_READ | FPERM_O_EXEC;
+
+    if (!DirExists(PLUGIN_CFG_DIR_ROOT) && !CreateDirectory(PLUGIN_CFG_DIR_ROOT, dirPerm))
+    {
+        LogError("无法创建配置目录：%s", PLUGIN_CFG_DIR_ROOT);
+        return false;
+    }
+
+    if (!DirExists(PLUGIN_CFG_DIR_SM) && !CreateDirectory(PLUGIN_CFG_DIR_SM, dirPerm))
+    {
+        LogError("无法创建配置目录：%s", PLUGIN_CFG_DIR_SM);
+        return false;
+    }
+
+    File file = OpenFile(PLUGIN_CFG_PATH, "w");
+    if (file == null)
+    {
+        LogError("无法生成默认配置文件：%s", PLUGIN_CFG_PATH);
+        return false;
+    }
+
+    file.WriteLine("// [L4D2] Tactical Reload v%s config", PLUGIN_VERSION);
+    file.WriteLine("// Executed once when the plugin is first loaded, not on every map change.");
+    file.WriteLine("");
+    file.WriteLine("// Plugin switch: 0=off, 1=on");
+    file.WriteLine("// Default: 1 (range 0-1)");
+    file.WriteLine("l4d2_tactical_reload_enable \"1\"");
+    file.WriteLine("");
+    file.WriteLine("// Allow tactical reload from a full magazine: 1=yes, 0=vanilla");
+    file.WriteLine("// Default: 1 (range 0-1)");
+    file.WriteLine("l4d2_tactical_reload_full_clip_reload \"1\"");
+    file.WriteLine("");
+    file.WriteLine("// Reload mode: 0=vanilla, 1=keep one round in chamber, 2=CSGO-style timed refill");
+    file.WriteLine("// Default: 1 (range 0-2)");
+    file.WriteLine("l4d2_tactical_reload_mode \"1\"");
+
+    delete file;
+    return true;
 }
 
 bool AddDefaultWeapon(File file, const char[] name, int enabled, int bonus, const char[] reloadTime,
