@@ -40,10 +40,10 @@ bool g_bLandingConsumed[MAXPLAYERS + 1];
 public Plugin myinfo =
 {
 	name = "[L4D2] EZ Bhop",
-	author = "ZCode",
+	author = "ExpCharacter",
 	description = "放宽连跳 perf 窗口并限制最高起跳地速",
 	version = PLUGIN_VERSION,
-	url = ""
+	url = "https://github.com/ExpCharacter/oh-my-l4d2-plugins"
 };
 
 public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max)
