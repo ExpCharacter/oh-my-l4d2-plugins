@@ -16,6 +16,7 @@ enum SendPropType
 
 methodmap EHandle {
 	public EHandle(int entRef) {
+		if(entRef == INVALID_ENT_REFERENCE) return view_as<EHandle>(-1);
 		int hndl = entRef & ~(1<<31);	
 		return view_as<EHandle>(hndl);
 	}
@@ -36,6 +37,20 @@ methodmap SendProxy {
 	public static native bool AddChangeFloat(int client, int entRef, int offset, float value);
 	public static native bool AddChangeEHandle(int client, int entRef, int offset, EHandle value);
 	public static native bool AddChangeString(int client, int entRef, int offset, const char[] str, int maxLen);
+
+	/**
+	 * Hides an entity from one client for the current frame.
+	 *
+	 * The entity and everything parented to it (weapons, cosmetics) are left out
+	 * of that client's snapshot this frame. The client's own player entity and
+	 * its parent chain are never hidden. SourceTV and Replay are unaffected.
+	 *
+	 * @note Queue from OnSendProxyPre() like the AddChange* natives; the queue
+	 *       is drained once per tick.
+	 * @note Returns false without queueing anything when client is outside
+	 *       1 .. MaxClients, or when entRef does not resolve to a live entity.
+	 */
+	public static native bool AddHide(int client, int entRef);
 }
 
 /**
@@ -57,7 +72,8 @@ public __ext_sendproxymanager_SetNTVOptional()
 	MarkNativeAsOptional("SendProxy.AddChangeFloat");
 	MarkNativeAsOptional("SendProxy.AddChangeEHandle");
 	MarkNativeAsOptional("SendProxy.AddChangeString");
-#endif  
+	MarkNativeAsOptional("SendProxy.AddHide");
+#endif
 }
 
 public Extension __ext_sendproxymanager = 
